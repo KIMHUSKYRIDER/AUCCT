@@ -1,42 +1,105 @@
 # AUCCT
 
-Repository for the AUCCT project.
+**AUCCT** is your own payment system — a self-hosted ledger and REST API for accounts, payments, confirmations, and refunds. No Stripe or third-party processor required for the core flow.
+
+## Features
+
+- Account ledger with balances in cents
+- Payment lifecycle: `pending` → `completed` / `failed` → `refunded`
+- REST API with API key auth
+- JSON file persistence (local `data/` directory)
+- CLI helpers for seeding and quick transfers
+
+## Quick start
+
+```bash
+npm install
+npm run build
+cp .env.example .env
+
+# Seed demo wallets
+node dist/cli.js seed
+
+# Start the API
+npm start
+```
+
+The API listens on `http://0.0.0.0:4242` by default.
+
+### Create and confirm a payment
+
+```bash
+# Create a pending payment (2500 cents = $25.00)
+curl -s -X POST http://localhost:4242/v1/payments \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: aucct_dev_key_change_me" \
+  -d '{
+    "fromAccountId": "wallet_a",
+    "toAccountId": "wallet_b",
+    "amountCents": 2500,
+    "description": "Order #1001"
+  }'
+
+# Confirm with the returned payment id
+curl -s -X POST http://localhost:4242/v1/payments/<payment-id>/confirm \
+  -H "x-api-key: aucct_dev_key_change_me"
+```
+
+## API
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/health` | Health check (no auth) |
+| GET | `/v1/accounts` | List accounts |
+| POST | `/v1/accounts` | Create account |
+| GET | `/v1/accounts/:id` | Get account balance |
+| GET | `/v1/payments` | List payments |
+| POST | `/v1/payments` | Create pending payment |
+| GET | `/v1/payments/:id` | Get payment |
+| POST | `/v1/payments/:id/confirm` | Settle payment |
+| POST | `/v1/payments/:id/refund` | Refund completed payment |
+
+All `/v1/*` routes require header: `x-api-key: <AUCCT_API_KEY>`.
+
+## Configuration
+
+See [`.env.example`](.env.example):
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `AUCCT_PORT` | `4242` | API port |
+| `AUCCT_HOST` | `0.0.0.0` | Bind address |
+| `AUCCT_API_KEY` | dev key | API authentication |
+| `AUCCT_DATA_DIR` | `./data` | Ledger storage |
 
 ## Development
 
-This repo is set up for use with [Cursor](https://cursor.com) and Cursor Cloud Agents. Cloud-specific setup lives in:
-
-- [`AGENTS.md`](AGENTS.md) — instructions for Cloud Agents (VM environment, commands, verification)
-- [`.cursor/environment.json`](.cursor/environment.json) — Cloud Agent environment configuration
-
-### Verify Cursor Cloud Agent setup
-
-From the repo root:
-
 ```bash
+npm run dev      # watch mode
+npm test         # unit tests
 ./scripts/verify-cursor.sh
 ```
 
-A successful run prints `Cursor Cloud Agent environment OK`.
+## Cursor Cloud Agents
 
-### Working with Cloud Agents
-
-1. Open the repo in Cursor or start a Cloud Agent from [cursor.com/agents](https://cursor.com/agents).
-2. Cloud Agents read `AGENTS.md` automatically for environment-specific guidance.
-3. Commit changes on feature branches (for example `cursor/<description>-6642`) and open pull requests against `main`.
+- [`AGENTS.md`](AGENTS.md) — Cloud Agent instructions
+- [`.cursor/environment.json`](.cursor/environment.json) — install and startup config
 
 ## Project structure
 
 ```
 .
-├── AGENTS.md                 # Cloud Agent instructions
-├── README.md                 # This file
-├── .cursor/
-│   └── environment.json      # Cloud environment config
-└── scripts/
-    └── verify-cursor.sh      # Sanity check for Cloud Agent VMs
+├── src/
+│   ├── payment/          # Ledger, processor, types
+│   ├── app.ts            # Express routes
+│   ├── server.ts         # HTTP bootstrap
+│   └── cli.ts            # seed / balance / pay commands
+├── scripts/
+│   └── verify-cursor.sh
+├── AGENTS.md
+└── .cursor/environment.json
 ```
 
 ## License
 
-Add your license here.
+MIT — add your own terms if needed.

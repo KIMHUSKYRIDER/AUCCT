@@ -36,10 +36,34 @@ else
   fail "not inside git work tree"
 fi
 
+if command -v node >/dev/null 2>&1; then
+  pass "node available ($(node --version))"
+else
+  fail "node not available"
+fi
+
+if [[ -f package.json ]]; then
+  pass "package.json exists"
+else
+  fail "package.json missing"
+fi
+
+if [[ -d node_modules ]] || npm --version >/dev/null 2>&1; then
+  pass "npm available ($(npm --version 2>/dev/null || echo unknown))"
+else
+  fail "npm not available"
+fi
+
 if [[ -w "$ROOT" ]]; then
   pass "workspace is writable"
 else
   fail "workspace is not writable"
+fi
+
+if [[ -f dist/server.js ]]; then
+  pass "payment API build present"
+elif [[ -f package.json ]]; then
+  fail "payment API not built (run npm run build)"
 fi
 
 tmpfile="$ROOT/.cursor-verify-$$"

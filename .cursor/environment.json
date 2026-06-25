@@ -1,3 +1,4 @@
 {
-  "install": "echo 'AUCCT environment ready'"
+  "install": "npm install && npm run build",
+  "start": "node dist/cli.js seed && npm start"
 }

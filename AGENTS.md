@@ -7,18 +7,41 @@ Instructions for Cursor Cloud Agents working in this repository.
 ### Environment
 
 - **OS:** Ubuntu (Cloud Agent VM)
+- **Runtime:** Node.js 20+
 - **Workspace:** Repository root is `/workspace`
-- **Dependencies:** None required for this repo. The install step in `.cursor/environment.json` is a no-op.
+- **Install:** `npm install` (runs automatically via `.cursor/environment.json`)
+- **Start:** Payment API on port `4242` (started via environment `start` command)
 
 ### Verify the environment
 
-After checkout or when validating setup, run:
-
 ```bash
 ./scripts/verify-cursor.sh
+npm test
 ```
 
-Expected output ends with: `Cursor Cloud Agent environment OK`
+### Run the payment API locally
+
+```bash
+npm install
+npm run build
+node dist/cli.js seed
+npm start
+```
+
+Health check (no auth):
+
+```bash
+curl -s http://localhost:4242/health
+```
+
+Authenticated example:
+
+```bash
+curl -s http://localhost:4242/v1/accounts \
+  -H "x-api-key: aucct_dev_key_change_me"
+```
+
+Copy `.env.example` to `.env` if you need to override defaults. For production secrets, use the Cursor Cloud Agents **Secrets** tab — do not commit real API keys.
 
 ### Git workflow
 
@@ -31,10 +54,19 @@ Expected output ends with: `Cursor Cloud Agent environment OK`
 
 | Task | Command |
 |------|---------|
+| Install dependencies | `npm install` |
+| Build | `npm run build` |
+| Run tests | `npm test` |
+| Start API | `npm start` |
+| Seed demo wallets | `node dist/cli.js seed` |
 | Verify Cloud Agent setup | `./scripts/verify-cursor.sh` |
-| Check git status | `git status` |
-| Run shell in tmux (long-running) | Use tmux sessions for dev servers and background processes |
 
-### Secrets
+### Long-running processes
 
-This repo has no required secrets. If you add services that need API keys or credentials, configure them in the Cursor Cloud Agents dashboard under **Secrets** rather than committing them to the repo.
+Use tmux for the dev server if you need it running while doing other work:
+
+```bash
+npm start
+```
+
+The Cloud environment `start` command already launches the API in the background.
