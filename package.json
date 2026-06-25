@@ -1,0 +1,36 @@
+{
+  "name": "aucct",
+  "version": "0.1.0",
+  "description": "AUCCT — your own payment ledger and API",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "dev": "tsx watch src/server.ts",
+    "test": "npm run build && node --test dist/payment/processor.test.js dist/payment/checkout.test.js",
+    "payment:create": "node dist/cli.js create",
+    "payment:confirm": "node dist/cli.js confirm",
+    "payment:balance": "node dist/cli.js balance"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "payments",
+    "ledger",
+    "aucct"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "uuid": "^11.1.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}
