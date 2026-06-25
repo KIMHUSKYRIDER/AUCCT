@@ -66,6 +66,12 @@ elif [[ -f package.json ]]; then
   fail "payment API not built (run npm run build)"
 fi
 
+if [[ -f public/assets/aucct.js ]]; then
+  pass "AUCCT payment method SDK present"
+else
+  fail "AUCCT payment method SDK missing"
+fi
+
 tmpfile="$ROOT/.cursor-verify-$$"
 if echo "cursor-test" >"$tmpfile" 2>/dev/null; then
   rm -f "$tmpfile"

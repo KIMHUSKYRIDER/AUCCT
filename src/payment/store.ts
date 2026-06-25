@@ -5,6 +5,7 @@ import type { LedgerSnapshot } from "./types.js";
 const EMPTY_LEDGER: LedgerSnapshot = {
   accounts: [],
   payments: [],
+  checkoutSessions: [],
 };
 
 export class LedgerStore {
@@ -30,7 +31,12 @@ export class LedgerStore {
     }
 
     const raw = await readFile(this.filePath, "utf8");
-    this.cache = JSON.parse(raw) as LedgerSnapshot;
+    const parsed = JSON.parse(raw) as Partial<LedgerSnapshot>;
+    this.cache = {
+      accounts: parsed.accounts ?? [],
+      payments: parsed.payments ?? [],
+      checkoutSessions: parsed.checkoutSessions ?? [],
+    };
     return structuredClone(this.cache);
   }
 

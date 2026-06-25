@@ -8,7 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
-    "test": "npm run build && node --test dist/payment/processor.test.js",
+    "test": "npm run build && node --test dist/payment/processor.test.js dist/payment/checkout.test.js",
     "payment:create": "node dist/cli.js create",
     "payment:confirm": "node dist/cli.js confirm",
     "payment:balance": "node dist/cli.js balance"

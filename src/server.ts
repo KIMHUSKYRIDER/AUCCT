@@ -1,7 +1,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfig } from "./config.js";
-import { PaymentProcessor, LedgerStore } from "./payment/index.js";
+import { PaymentProcessor, LedgerStore, CheckoutService } from "./payment/index.js";
 import { createApp } from "./app.js";
 
 export async function startServer(): Promise<void> {
@@ -10,11 +10,13 @@ export async function startServer(): Promise<void> {
   await store.init();
 
   const processor = new PaymentProcessor(store);
-  const app = createApp(config, processor);
+  const checkout = new CheckoutService(store, processor, config.publicBaseUrl);
+  const app = createApp(config, processor, checkout);
 
   await new Promise<void>((resolve) => {
     app.listen(config.port, config.host, () => {
-      console.log(`AUCCT payment API listening on http://${config.host}:${config.port}`);
+      console.log(`AUCCT payment method listening on ${config.publicBaseUrl}`);
+      console.log(`Hosted checkout demo: ${config.publicBaseUrl.replace(/\/$/, "")}/demo`);
       resolve();
     });
   });

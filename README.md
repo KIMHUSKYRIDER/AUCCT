@@ -1,65 +1,86 @@
 # AUCCT
 
-**AUCCT** is your own payment system — a self-hosted ledger and REST API for accounts, payments, confirmations, and refunds. No Stripe or third-party processor required for the core flow.
+**AUCCT** is your own direct payment method — merchants create checkout sessions, customers pay with their AUCCT wallet on a hosted page, and funds settle instantly on your ledger.
 
-## Features
+## Pay with AUCCT flow
 
-- Account ledger with balances in cents
-- Payment lifecycle: `pending` → `completed` / `failed` → `refunded`
-- REST API with API key auth
-- JSON file persistence (local `data/` directory)
-- CLI helpers for seeding and quick transfers
+1. **Merchant** creates a checkout session (server-side, API key)
+2. **Customer** is sent to the hosted checkout URL (`/pay/:sessionId`)
+3. **Customer** enters their wallet ID and pays
+4. **Merchant** receives funds and the customer is redirected to `successUrl`
+
+No Stripe or card processor required.
 
 ## Quick start
 
 ```bash
 npm install
 npm run build
-cp .env.example .env
-
-# Seed demo wallets
 node dist/cli.js seed
-
-# Start the API
 npm start
 ```
 
-The API listens on `http://0.0.0.0:4242` by default.
+Open the demo store: [http://localhost:4242/demo](http://localhost:4242/demo)
 
-### Create and confirm a payment
+Demo wallets after seeding:
+
+| Wallet | Role | Balance |
+|--------|------|---------|
+| `wallet_a` | Customer | $100.00 |
+| `wallet_b` | Merchant | $0.00 |
+
+## Integrate as a payment method
+
+### 1. Create a checkout session (server)
 
 ```bash
-# Create a pending payment (2500 cents = $25.00)
-curl -s -X POST http://localhost:4242/v1/payments \
+curl -s -X POST http://localhost:4242/v1/checkout-sessions \
   -H "Content-Type: application/json" \
   -H "x-api-key: aucct_dev_key_change_me" \
   -d '{
-    "fromAccountId": "wallet_a",
-    "toAccountId": "wallet_b",
-    "amountCents": 2500,
-    "description": "Order #1001"
+    "merchantAccountId": "wallet_b",
+    "amountCents": 1999,
+    "description": "Premium plan",
+    "successUrl": "https://yourstore.com/success",
+    "cancelUrl": "https://yourstore.com/cancel"
   }'
-
-# Confirm with the returned payment id
-curl -s -X POST http://localhost:4242/v1/payments/<payment-id>/confirm \
-  -H "x-api-key: aucct_dev_key_change_me"
 ```
+
+Response includes `checkoutUrl` — send the customer there.
+
+### 2. Redirect the customer (browser)
+
+```html
+<script src="http://localhost:4242/assets/aucct.js"></script>
+<script>
+  // After your server returns checkoutUrl from step 1:
+  AUCCT.pay({ checkoutUrl: "http://localhost:4242/pay/<session-id>" });
+</script>
+```
+
+Or use `AUCCT.redirectToCheckout(sessionId)`.
+
+### 3. Handle success
+
+After payment, the customer is redirected to your `successUrl` with query params:
+
+- `session_id` — checkout session ID
+- `status` — `complete`
+- `payment_id` — settled ledger payment ID
 
 ## API
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/health` | Health check (no auth) |
-| GET | `/v1/accounts` | List accounts |
-| POST | `/v1/accounts` | Create account |
-| GET | `/v1/accounts/:id` | Get account balance |
-| GET | `/v1/payments` | List payments |
-| POST | `/v1/payments` | Create pending payment |
-| GET | `/v1/payments/:id` | Get payment |
-| POST | `/v1/payments/:id/confirm` | Settle payment |
-| POST | `/v1/payments/:id/refund` | Refund completed payment |
-
-All `/v1/*` routes require header: `x-api-key: <AUCCT_API_KEY>`.
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/health` | No | Health check |
+| GET | `/demo` | No | Demo store with Pay with AUCCT button |
+| GET | `/pay/:id` | No | Hosted checkout page |
+| POST | `/pay/:id` | No | Submit wallet payment |
+| GET | `/v1/payment-method` | Yes | Payment method metadata |
+| POST | `/v1/checkout-sessions` | Yes | Create checkout session |
+| GET | `/v1/checkout-sessions/:id` | Yes | Get session status |
+| POST | `/v1/checkout-sessions/:id/pay` | Yes | Pay via API (headless) |
+| GET/POST | `/v1/accounts`, `/v1/payments` | Yes | Ledger admin |
 
 ## Configuration
 
@@ -68,38 +89,31 @@ See [`.env.example`](.env.example):
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `AUCCT_PORT` | `4242` | API port |
-| `AUCCT_HOST` | `0.0.0.0` | Bind address |
-| `AUCCT_API_KEY` | dev key | API authentication |
+| `AUCCT_PUBLIC_URL` | `http://localhost:4242` | Base URL for checkout links |
+| `AUCCT_API_KEY` | dev key | Merchant API authentication |
 | `AUCCT_DATA_DIR` | `./data` | Ledger storage |
 
 ## Development
 
 ```bash
-npm run dev      # watch mode
-npm test         # unit tests
+npm run dev
+npm test
 ./scripts/verify-cursor.sh
 ```
-
-## Cursor Cloud Agents
-
-- [`AGENTS.md`](AGENTS.md) — Cloud Agent instructions
-- [`.cursor/environment.json`](.cursor/environment.json) — install and startup config
 
 ## Project structure
 
 ```
 .
+├── public/assets/        # aucct.js SDK + checkout UI assets
 ├── src/
-│   ├── payment/          # Ledger, processor, types
-│   ├── app.ts            # Express routes
-│   ├── server.ts         # HTTP bootstrap
-│   └── cli.ts            # seed / balance / pay commands
-├── scripts/
-│   └── verify-cursor.sh
-├── AGENTS.md
-└── .cursor/environment.json
+│   ├── payment/          # Ledger, checkout sessions, processor
+│   ├── checkout/         # Hosted checkout HTML
+│   ├── app.ts            # Routes
+│   └── server.ts
+└── scripts/verify-cursor.sh
 ```
 
 ## License
 
-MIT — add your own terms if needed.
+MIT
