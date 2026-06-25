@@ -1,31 +1,35 @@
 (function (global) {
-  function resolveBaseUrl(baseUrl) {
-    if (baseUrl) return baseUrl.replace(/\/$/, "");
-    if (typeof global.location !== "undefined") return global.location.origin;
-    return "";
+  function buildPaymentLink(baseUrl, params) {
+    const base = (baseUrl || (typeof global.location !== "undefined" ? global.location.origin : "")).replace(/\/$/, "");
+    const search = new URLSearchParams({
+      to: params.to,
+      amount: String(params.amountCents),
+      success: params.successUrl,
+      cancel: params.cancelUrl,
+    });
+    if (params.description) search.set("description", params.description);
+    return base + "/pay?" + search.toString();
   }
 
   function redirectToCheckout(target, baseUrl) {
-    const resolvedBase = resolveBaseUrl(baseUrl);
-    if (typeof target === "string" && target.startsWith("http")) {
+    if (typeof target === "string" && (target.startsWith("http") || target.startsWith("/pay"))) {
       global.location.href = target;
       return;
     }
-    if (typeof target === "string" && target.startsWith("/pay/")) {
-      global.location.href = `${resolvedBase}${target}`;
-      return;
-    }
-    global.location.href = `${resolvedBase}/pay/${target}`;
+    const base = (baseUrl || (typeof global.location !== "undefined" ? global.location.origin : "")).replace(/\/$/, "");
+    global.location.href = base + "/pay/" + target;
   }
 
   global.AUCCT = {
     paymentMethod: "aucct",
+    buildPaymentLink,
     redirectToCheckout,
     pay(options) {
-      if (!options || !options.checkoutUrl) {
-        throw new Error("checkoutUrl is required");
+      if (!options || !options.to || !options.amountCents) {
+        throw new Error("to and amountCents are required");
       }
-      redirectToCheckout(options.checkoutUrl, options.baseUrl);
+      const link = options.checkoutUrl || buildPaymentLink(options.baseUrl, options);
+      global.location.href = link;
     },
   };
 })(typeof window !== "undefined" ? window : globalThis);

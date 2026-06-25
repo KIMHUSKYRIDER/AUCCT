@@ -11,12 +11,14 @@ export async function startServer(): Promise<void> {
 
   const processor = new PaymentProcessor(store);
   const checkout = new CheckoutService(store, processor, config.publicBaseUrl);
-  const app = createApp(config, processor, checkout);
+  const app = createApp(config, checkout);
 
   await new Promise<void>((resolve) => {
     app.listen(config.port, config.host, () => {
-      console.log(`AUCCT payment method listening on ${config.publicBaseUrl}`);
-      console.log(`Hosted checkout demo: ${config.publicBaseUrl.replace(/\/$/, "")}/demo`);
+      const base = config.publicBaseUrl.replace(/\/$/, "");
+      console.log(`AUCCT payment links ready at ${base}`);
+      console.log(`Create links: ${base}/`);
+      console.log(`Demo store: ${base}/demo`);
       resolve();
     });
   });

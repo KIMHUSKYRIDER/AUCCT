@@ -6,6 +6,7 @@ export function renderCheckoutPage(session: {
   description: string;
   merchantLabel: string;
   status: CheckoutSession["status"];
+  cancelUrl?: string;
 }): string {
   const disabled = session.status !== "open";
 
@@ -36,12 +37,13 @@ export function renderCheckoutPage(session: {
         <label for="payerAccountId">Your AUCCT wallet ID</label>
         <input id="payerAccountId" name="payerAccountId" type="text" placeholder="wallet_a" required autocomplete="off" />
         <button type="submit">Pay now with AUCCT</button>
-      </form>`
+      </form>
+      ${session.cancelUrl ? `<a class="checkout__cancel" href="${escapeHtml(session.cancelUrl)}">Cancel payment</a>` : ""}`
       }
     </section>
 
     <footer class="checkout__footer">
-      <p>Secured by your own AUCCT ledger — no card processor required.</p>
+      <p>No API keys. No integration code. Just pay with your wallet.</p>
     </footer>
   </main>
   <script src="/assets/checkout.js" defer></script>
@@ -76,7 +78,79 @@ export function renderCheckoutResultPage(options: {
 </html>`;
 }
 
-export function renderDemoPage(baseUrl: string): string {
+export function renderHomePage(options: {
+  generatedLink?: string;
+  defaults: {
+    merchantAccountId: string;
+    amountCents: number;
+    description: string;
+    successUrl: string;
+    cancelUrl: string;
+  };
+}): string {
+  const { defaults, generatedLink } = options;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AUCCT — Pay with link</title>
+  <link rel="stylesheet" href="/assets/checkout.css" />
+</head>
+<body>
+  <main class="checkout checkout--wide">
+    <header class="checkout__brand">
+      <span class="checkout__logo">AUCCT</span>
+      <span class="checkout__tag">Direct payment links — no API required</span>
+    </header>
+
+    <section class="checkout__card">
+      <h1>Create a payment link</h1>
+      <p class="checkout__description">Build a link, share it anywhere, and customers pay on the hosted checkout page.</p>
+
+      <form class="checkout__form" method="post" action="/create-link">
+        <label for="to">Receive payments in wallet</label>
+        <input id="to" name="to" type="text" value="${escapeHtml(defaults.merchantAccountId)}" required />
+
+        <label for="amount">Amount in cents</label>
+        <input id="amount" name="amount" type="number" min="1" step="1" value="${defaults.amountCents}" required />
+
+        <label for="description">Description</label>
+        <input id="description" name="description" type="text" value="${escapeHtml(defaults.description)}" />
+
+        <label for="success">Success page path or URL</label>
+        <input id="success" name="success" type="text" value="${escapeHtml(defaults.successUrl)}" required />
+
+        <label for="cancel">Cancel page path or URL</label>
+        <input id="cancel" name="cancel" type="text" value="${escapeHtml(defaults.cancelUrl)}" required />
+
+        <button type="submit">Generate payment link</button>
+      </form>
+
+      ${
+        generatedLink
+          ? `<div class="checkout__generated">
+        <p>Share this link:</p>
+        <input readonly value="${escapeHtml(generatedLink)}" onclick="this.select()" />
+        <a class="checkout__pay-button checkout__pay-button--inline" href="${escapeHtml(generatedLink)}">Open checkout</a>
+      </div>`
+          : ""
+      }
+    </section>
+
+    <section class="checkout__card checkout__card--muted">
+      <h2>Example link format</h2>
+      <code class="checkout__code">/pay?to=wallet_b&amp;amount=1999&amp;description=Premium&amp;success=/demo/success&amp;cancel=/demo</code>
+      <p class="checkout__description">Paste that link on your site, in chat, or in email. Customers enter their wallet ID and pay.</p>
+      <a class="checkout__pay-button checkout__pay-button--inline" href="/demo">Try the demo store</a>
+    </section>
+  </main>
+</body>
+</html>`;
+}
+
+export function renderDemoPage(paymentLink: string): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -95,29 +169,11 @@ export function renderDemoPage(baseUrl: string): string {
       <p class="checkout__merchant">Premium plan</p>
       <p class="checkout__amount">$19.99</p>
       <p class="checkout__description">Monthly subscription</p>
-      <button id="pay-with-aucct" class="checkout__pay-button" type="button">Pay with AUCCT</button>
-      <p id="demo-status" class="checkout__status" hidden></p>
+      <a class="checkout__pay-button" href="${escapeHtml(paymentLink)}">Pay with AUCCT</a>
+      <p class="checkout__hint">Demo wallet to pay with: <strong>wallet_a</strong></p>
     </section>
+    <p class="checkout__footer"><a href="/">Create your own payment link</a></p>
   </main>
-  <script src="/assets/aucct.js"></script>
-  <script>
-    const button = document.getElementById("pay-with-aucct");
-    const status = document.getElementById("demo-status");
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      status.hidden = false;
-      status.textContent = "Creating checkout…";
-      try {
-        const response = await fetch("/demo/create-checkout", { method: "POST" });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Could not start checkout");
-        AUCCT.redirectToCheckout(data.checkoutUrl);
-      } catch (error) {
-        status.textContent = error.message;
-        button.disabled = false;
-      }
-    });
-  </script>
 </body>
 </html>`;
 }

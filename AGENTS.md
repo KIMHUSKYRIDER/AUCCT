@@ -1,47 +1,35 @@
 # AGENTS.md
 
-Instructions for Cursor Cloud Agents working in this repository.
-
 ## Cursor Cloud specific instructions
 
-### Environment
-
-- **Runtime:** Node.js 20+
-- **Install:** `npm install && npm run build`
-- **Start:** seeds wallets and starts the payment method API on port `4242`
-
-### Verify
+### Run
 
 ```bash
-./scripts/verify-cursor.sh
-npm test
-curl -s http://localhost:4242/health
-```
-
-### Demo the payment method
-
-```bash
+npm install && npm run build
 node dist/cli.js seed
 npm start
 ```
 
-Then open `/demo` and pay with wallet `wallet_a`.
+### No API mode
 
-### Merchant checkout API
+AUCCT uses **payment links only**. Do not integrate via REST API.
+
+- Link builder: `/`
+- Demo store: `/demo`
+- Pay URL pattern: `/pay?to=<wallet>&amount=<cents>&success=<path>&cancel=<path>`
+
+### Generate a link
 
 ```bash
-curl -s -X POST http://localhost:4242/v1/checkout-sessions \
-  -H "Content-Type: application/json" \
-  -H "x-api-key: aucct_dev_key_change_me" \
-  -d '{
-    "merchantAccountId": "wallet_b",
-    "amountCents": 500,
-    "successUrl": "http://localhost:4242/demo/success",
-    "cancelUrl": "http://localhost:4242/demo"
-  }'
+node dist/cli.js link wallet_b 1999 "Premium plan"
 ```
 
-### Git workflow
+### Verify
 
-- Base branch: `main`
-- Feature branches: `cursor/<descriptive-name>-6642`
+```bash
+npm test
+./scripts/verify-cursor.sh
+curl -s http://localhost:4242/health
+```
+
+Pay in the demo with wallet `wallet_a`.

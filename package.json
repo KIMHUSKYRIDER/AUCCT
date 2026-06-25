@@ -1,7 +1,7 @@
 {
   "name": "aucct",
   "version": "0.1.0",
-  "description": "AUCCT — your own payment ledger and API",
+  "description": "AUCCT — direct payment links, no API required",
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
@@ -9,8 +9,7 @@
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "test": "npm run build && node --test dist/payment/processor.test.js dist/payment/checkout.test.js",
-    "payment:create": "node dist/cli.js create",
-    "payment:confirm": "node dist/cli.js confirm",
+    "payment:link": "node dist/cli.js link",
     "payment:balance": "node dist/cli.js balance"
   },
   "engines": {

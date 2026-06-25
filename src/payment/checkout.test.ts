@@ -23,6 +23,31 @@ async function createServices(): Promise<{
   };
 }
 
+test("direct payment link opens checkout without API", async () => {
+  const { checkout, processor, cleanup } = await createServices();
+  try {
+    await processor.createAccount({ id: "merchant", label: "Shop" });
+    const link = checkout.buildDirectPaymentLink({
+      merchantAccountId: "merchant",
+      amountCents: 999,
+      description: "Hat",
+      successUrl: "/thanks",
+      cancelUrl: "/shop",
+    });
+
+    assert.match(link, /\/pay\?/);
+    assert.match(link, /to=merchant/);
+    assert.match(link, /amount=999/);
+
+    const url = new URL(link);
+    const session = await checkout.openDirectPaymentLink(Object.fromEntries(url.searchParams));
+    assert.equal(session.status, "open");
+    assert.match(session.checkoutUrl, /\/pay\//);
+  } finally {
+    await cleanup();
+  }
+});
+
 test("checkout session creates hosted payment URL", async () => {
   const { checkout, processor, cleanup } = await createServices();
   try {

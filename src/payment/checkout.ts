@@ -8,6 +8,15 @@ import {
   type PayCheckoutInput,
 } from "./types.js";
 
+export interface DirectPaymentLinkInput {
+  merchantAccountId: string;
+  amountCents: number;
+  currency?: string;
+  description?: string;
+  successUrl: string;
+  cancelUrl: string;
+}
+
 function nowIso(): string {
   return new Date().toISOString();
 }
@@ -28,6 +37,63 @@ export class CheckoutService {
 
   buildCheckoutUrl(sessionId: string): string {
     return `${this.publicBaseUrl.replace(/\/$/, "")}/pay/${sessionId}`;
+  }
+
+  buildDirectPaymentLink(input: DirectPaymentLinkInput): string {
+    const base = this.publicBaseUrl.replace(/\/$/, "");
+    const params = new URLSearchParams({
+      to: input.merchantAccountId,
+      amount: String(input.amountCents),
+      success: input.successUrl,
+      cancel: input.cancelUrl,
+    });
+    if (input.description) {
+      params.set("description", input.description);
+    }
+    if (input.currency && input.currency !== "USD") {
+      params.set("currency", input.currency);
+    }
+    return `${base}/pay?${params.toString()}`;
+  }
+
+  parseDirectPaymentQuery(query: Record<string, unknown>): DirectPaymentLinkInput {
+    const to = String(query.to ?? "").trim();
+    const amountRaw = String(query.amount ?? "").trim();
+    const success = String(query.success ?? "").trim();
+    const cancel = String(query.cancel ?? "").trim();
+
+    if (!to || !amountRaw || !success || !cancel) {
+      throw new PaymentError(
+        "Payment link requires to, amount, success, and cancel parameters",
+        "invalid_payment_link",
+      );
+    }
+
+    const amountCents = Number.parseInt(amountRaw, 10);
+    if (!Number.isInteger(amountCents) || amountCents <= 0) {
+      throw new PaymentError("Amount must be a positive whole number of cents", "invalid_amount");
+    }
+
+    return {
+      merchantAccountId: to,
+      amountCents,
+      currency: query.currency ? String(query.currency) : "USD",
+      description: query.description ? String(query.description) : "",
+      successUrl: this.resolvePublicUrl(success),
+      cancelUrl: this.resolvePublicUrl(cancel),
+    };
+  }
+
+  async openDirectPaymentLink(query: Record<string, unknown>): Promise<CheckoutSession & { checkoutUrl: string }> {
+    const input = this.parseDirectPaymentQuery(query);
+    return this.createSession({
+      merchantAccountId: input.merchantAccountId,
+      amountCents: input.amountCents,
+      currency: input.currency,
+      description: input.description,
+      successUrl: input.successUrl,
+      cancelUrl: input.cancelUrl,
+    });
   }
 
   async createSession(input: CreateCheckoutSessionInput): Promise<CheckoutSession & { checkoutUrl: string }> {
@@ -159,6 +225,14 @@ export class CheckoutService {
     url.searchParams.set("session_id", session.id);
     url.searchParams.set("status", "cancelled");
     return url.toString();
+  }
+
+  private resolvePublicUrl(value: string): string {
+    if (value.startsWith("http://") || value.startsWith("https://")) {
+      return value;
+    }
+    const path = value.startsWith("/") ? value : `/${value}`;
+    return `${this.publicBaseUrl.replace(/\/$/, "")}${path}`;
   }
 
   private async markSessionComplete(
